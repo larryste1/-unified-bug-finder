@@ -1,0 +1,121 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unified-bug-finder"
+version = "1.0.0"
+description = "3-Stage Code Analysis Pipeline - Deterministic by default, AI optional"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [
+    {name = "Your Name", email = "your.email@example.com"}
+]
+maintainers = [
+    {name = "Your Name", email = "your.email@example.com"}
+]
+keywords = [
+    "code-analysis",
+    "static-analysis",
+    "bug-detector",
+    "code-quality",
+    "developer-tools",
+    "ast",
+    "linting",
+    "ci-cd",
+    "security",
+    "python"
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Security",
+    "Typing :: Typed"
+]
+requires-python = ">=3.8"
+dependencies = [
+    "jsonschema>=4.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-cov>=4.0.0",
+    "black>=23.0.0",
+    "flake8>=6.0.0",
+]
+ai = [
+    "openai>=1.0.0",
+    "anthropic>=0.8.0",
+]
+go = [
+    # Go analyzer (optional, requires Go installed)
+]
+all = [
+    "unified-bug-finder[dev,ai]",
+]
+
+[project.urls]
+Homepage = "https://github.com/yourusername/unified-bug-finder"
+Documentation = "https://github.com/yourusername/unified-bug-finder#readme"
+Repository = "https://github.com/yourusername/unified-bug-finder.git"
+"Bug Tracker" = "https://github.com/yourusername/unified-bug-finder/issues"
+Changelog = "https://github.com/yourusername/unified-bug-finder/blob/main/CHANGELOG.md"
+
+[project.scripts]
+bug-finder = "unified_bug_finder.run_workflow:main"
+unified-bug-finder = "unified_bug_finder.run_workflow:main"
+ubf = "unified_bug_finder.run_workflow:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["unified_bug_finder*"]
+
+[tool.setuptools.package-data]
+unified_bug_finder = ["*.json", "*.md"]
+
+[tool.black]
+line-length = 100
+target-version = ['py38', 'py39', 'py310', 'py311', 'py312']
+include = '\.pyi?$'
+exclude = '''
+/(
+    \.git
+  | \.hg
+  | \.mypy_cache
+  | \.tox
+  | \.venv
+  | _build
+  | buck-out
+  | build
+  | dist
+)/
+'''
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+python_classes = "Test*"
+python_functions = "test_*"
+addopts = "-v --tb=short"
+
+[tool.flake8]
+max-line-length = 100
+extend-ignore = "E203,W503"
+exclude = [
+    ".git",
+    "__pycache__",
+    "build",
+    "dist",
+    "*.egg-info",
+]

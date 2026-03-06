@@ -1,0 +1,12 @@
+include README.md
+include LICENSE
+include requirements.txt
+include pyproject.toml
+recursive-include tests *.py
+recursive-include unified_bug_finder *.py *.json
+global-exclude *.pyc
+global-exclude __pycache__
+global-exclude *.pyo
+global-exclude .gitignore
+global-exclude *.zip
+global-exclude *.tar.gz
