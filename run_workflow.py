@@ -386,6 +386,9 @@ Examples:
   # Analyze single file (all stages)
   python3 run_workflow.py script.py
   
+  # Run comprehensive gauntlet (finds more issues!)
+  python3 run_workflow.py script.py --gauntlet
+  
   # Analyze single file (stage 1 only)
   python3 run_workflow.py script.py --stage 1
   
@@ -409,6 +412,8 @@ Examples:
                        help='Skip feedback collection')
     parser.add_argument('--output', type=str,
                        help='Output report file path')
+    parser.add_argument('--gauntlet', action='store_true',
+                       help='Run comprehensive gauntlet (finds more issues)')
     
     args = parser.parse_args()
     
@@ -419,6 +424,18 @@ Examples:
     
     finder = UnifiedBugFinder()
     
+    # Run gauntlet if requested
+    if args.gauntlet:
+        print(f"\n{'='*60}")
+        print(f"🧪 Running Comprehensive Gauntlet")
+        print(f"{'='*60}")
+        from comprehensive_gauntlet import ComprehensiveGauntlet
+        gauntlet = ComprehensiveGauntlet(target)
+        gauntlet.run_all()
+        gauntlet.save_report()
+        sys.exit(0 if len(gauntlet.findings) == 0 else 1)
+    
+    # Run standard workflow
     if args.stage == 1:
         results = finder.run_stage1(target)
     elif args.stage == 2:
