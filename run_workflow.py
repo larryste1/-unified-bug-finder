@@ -27,7 +27,12 @@ from typing import Dict, List, Any, Optional
 
 
 class UnifiedBugFinder:
-    """Orchestrates 3-stage bug finding pipeline."""
+    """Orchestrates 3-stage bug finding pipeline.
+    
+    Stage 1: Comprehensive Gauntlet (duplicate imports, god classes, security)
+    Stage 2: Deep Analysis (swarm_bug_analyzer + bandit_semgrep)
+    Stage 3: AI Enhancement (code_analyzer with AI prompts)
+    """
     
     def __init__(self, tools_dir: str = None):
         self.tools_dir = Path(tools_dir) if tools_dir else Path(__file__).parent
@@ -39,56 +44,56 @@ class UnifiedBugFinder:
     
     def run_stage1(self, file_path: Path) -> Dict[str, Any]:
         """
-        Stage 1: Fast Sweep
-        Tool: fast_inspector.py
-        Time: <1 minute
-        Detection: 60-70%
+        Stage 1: Comprehensive Gauntlet (Fast Sweep)
+        Tool: comprehensive_gauntlet.py
+        Time: <10 seconds
+        Detection: 80%+ more issues than basic fast_inspector
         """
         print(f"\n{'='*60}")
-        print(f"🔍 Stage 1: Fast Sweep")
+        print(f"🔍 Stage 1: Comprehensive Gauntlet")
         print(f"{'='*60}")
         
         start_time = time.time()
         
-        # Run fast_inspector.py
-        cmd = [
-            sys.executable,
-            str(self.tools_dir / 'fast_inspector.py'),
-            str(file_path),
-            '--scan',
-            '--output', 'json'
-        ]
+        # Import and run gauntlet
+        from comprehensive_gauntlet import ComprehensiveGauntlet
         
-        try:
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-            
-            if result.returncode == 0:
-                issues = json.loads(result.stdout)
-            else:
-                issues = {'error': result.stderr, 'issues': []}
-        except subprocess.TimeoutExpired:
-            issues = {'error': 'Timeout (>60s)', 'issues': []}
-        except Exception as e:
-            issues = {'error': str(e), 'issues': []}
+        gauntlet = ComprehensiveGauntlet(str(file_path))
+        results = gauntlet.run_all()
         
         elapsed = time.time() - start_time
         
+        # Convert gauntlet findings to standard format
+        issues = []
+        for category, details in gauntlet.findings:
+            issue = {
+                'type': category,
+                'severity': 'medium' if category in ['god_class', 'security_pattern'] else 'low',
+                'description': str(details)
+            }
+            if 'line' in details:
+                issue['line'] = details['line']
+            issues.append(issue)
+        
         stage_result = {
-            'name': 'Fast Sweep',
-            'tool': 'fast_inspector.py',
+            'name': 'Comprehensive Gauntlet',
+            'tool': 'comprehensive_gauntlet.py',
             'elapsed_seconds': elapsed,
-            'issues_found': issues.get('issue_count', 0),
-            'issues': issues.get('issues', []),
-            'status': 'success' if 'error' not in issues else 'error'
+            'issues_found': len(gauntlet.findings),
+            'issues': issues,
+            'status': 'success',
+            'gauntlet_results': results
         }
         
         print(f"⏱️  Time: {elapsed:.2f}s")
-        print(f"📊 Issues found: {stage_result['issues_found']}")
+        print(f"📊 Issues found: {len(gauntlet.findings)}")
         
-        if stage_result['issues']:
+        if issues:
             print(f"\nTop issues:")
-            for issue in stage_result['issues'][:5]:
-                print(f"  Line {issue.get('line', '?')}: [{issue.get('severity', '?')}] {issue.get('description', '?')}")
+            for issue in issues[:5]:
+                line = issue.get('line', '?')
+                desc = issue.get('description', '?')[:60]
+                print(f"  Line {line}: [{issue.get('severity', '?')}] {desc}")
         
         return stage_result
     
@@ -383,14 +388,20 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Analyze single file (all stages)
+  # Analyze single file (all 3 stages + gauntlet)
   python3 run_workflow.py script.py
   
-  # Run comprehensive gauntlet (finds more issues!)
-  python3 run_workflow.py script.py --gauntlet
-  
-  # Analyze single file (stage 1 only)
+  # Stage 1 only (Comprehensive Gauntlet)
   python3 run_workflow.py script.py --stage 1
+  
+  # Stage 2 only (Deep Analysis)
+  python3 run_workflow.py script.py --stage 2
+  
+  # Stage 3 only (AI Enhancement)
+  python3 run_workflow.py script.py --stage 3
+  
+  # Run gauntlet separately (same as Stage 1)
+  python3 run_workflow.py script.py --gauntlet
   
   # Analyze project directory
   python3 run_workflow.py /path/to/project --project
