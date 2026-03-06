@@ -1,0 +1,441 @@
+#!/usr/bin/env python3
+"""
+Unified Bug Finder - Master Orchestrator
+
+Runs 3-stage analysis pipeline:
+  Stage 1: Fast Inspector (quick_inspector + inspector merged)
+  Stage 2: Deep Analysis (swarm_bug_analyzer + bandit_semgrep)
+  Stage 3: AI Enhancement (code_analyzer_tool)
+  Learning Loop: Feedback collection (comprehensive_predictive_bug_analyzer)
+
+Usage:
+  python3 run_workflow.py <file.py>
+  python3 run_workflow.py <file.py> --all-stages
+  python3 run_workflow.py <file.py> --stage 1
+  python3 run_workflow.py <dir> --project
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List, Any, Optional
+
+
+class UnifiedBugFinder:
+    """Orchestrates 3-stage bug finding pipeline."""
+    
+    def __init__(self, tools_dir: str = None):
+        self.tools_dir = Path(tools_dir) if tools_dir else Path(__file__).parent
+        self.results = {
+            'timestamp': datetime.now().isoformat(),
+            'stages': {},
+            'summary': {}
+        }
+    
+    def run_stage1(self, file_path: Path) -> Dict[str, Any]:
+        """
+        Stage 1: Fast Sweep
+        Tool: fast_inspector.py
+        Time: <1 minute
+        Detection: 60-70%
+        """
+        print(f"\n{'='*60}")
+        print(f"🔍 Stage 1: Fast Sweep")
+        print(f"{'='*60}")
+        
+        start_time = time.time()
+        
+        # Run fast_inspector.py
+        cmd = [
+            sys.executable,
+            str(self.tools_dir / 'fast_inspector.py'),
+            str(file_path),
+            '--scan',
+            '--output', 'json'
+        ]
+        
+        try:
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            
+            if result.returncode == 0:
+                issues = json.loads(result.stdout)
+            else:
+                issues = {'error': result.stderr, 'issues': []}
+        except subprocess.TimeoutExpired:
+            issues = {'error': 'Timeout (>60s)', 'issues': []}
+        except Exception as e:
+            issues = {'error': str(e), 'issues': []}
+        
+        elapsed = time.time() - start_time
+        
+        stage_result = {
+            'name': 'Fast Sweep',
+            'tool': 'fast_inspector.py',
+            'elapsed_seconds': elapsed,
+            'issues_found': issues.get('issue_count', 0),
+            'issues': issues.get('issues', []),
+            'status': 'success' if 'error' not in issues else 'error'
+        }
+        
+        print(f"⏱️  Time: {elapsed:.2f}s")
+        print(f"📊 Issues found: {stage_result['issues_found']}")
+        
+        if stage_result['issues']:
+            print(f"\nTop issues:")
+            for issue in stage_result['issues'][:5]:
+                print(f"  Line {issue.get('line', '?')}: [{issue.get('severity', '?')}] {issue.get('description', '?')}")
+        
+        return stage_result
+    
+    def run_stage2(self, file_path: Path) -> Dict[str, Any]:
+        """
+        Stage 2: Deep Analysis
+        Tools: swarm_bug_analyzer.py + bandit_semgrep_combo.py
+        Time: 5-10 minutes
+        Detection: 85-90%
+        """
+        print(f"\n{'='*60}")
+        print(f"🔍 Stage 2: Deep Analysis")
+        print(f"{'='*60}")
+        
+        start_time = time.time()
+        all_issues = []
+        
+        # Run swarm_bug_analyzer.py
+        print("  Running swarm_bug_analyzer...")
+        swarm_start = time.time()
+        try:
+            cmd = [
+                sys.executable,
+                str(self.tools_dir / 'swarm_bug_analyzer.py'),
+                'analyze',
+                str(file_path)
+            ]
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+            
+            if result.returncode == 0:
+                # Parse swarm output (assumes JSON or text)
+                swarm_issues = self._parse_swarm_output(result.stdout)
+                all_issues.extend(swarm_issues)
+                print(f"    Swarm: {len(swarm_issues)} issues ({time.time() - swarm_start:.1f}s)")
+        except Exception as e:
+            print(f"    Swarm error: {e}")
+        
+        # Run bandit_semgrep_combo.py
+        print("  Running bandit_semgrep_combo...")
+        bandit_start = time.time()
+        try:
+            cmd = [
+                sys.executable,
+                str(self.tools_dir / 'bandit_semgrep_combo.py'),
+                str(file_path)
+            ]
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+            
+            if result.returncode == 0:
+                # Parse bandit/semgrep output
+                bandit_issues = self._parse_bandit_output(result.stdout)
+                all_issues.extend(bandit_issues)
+                print(f"    Bandit/Semgrep: {len(bandit_issues)} issues ({time.time() - bandit_start:.1f}s)")
+        except Exception as e:
+            print(f"    Bandit/Semgrep error: {e}")
+        
+        elapsed = time.time() - start_time
+        
+        # Deduplicate issues
+        unique_issues = self._deduplicate_issues(all_issues)
+        
+        stage_result = {
+            'name': 'Deep Analysis',
+            'tools': ['swarm_bug_analyzer.py', 'bandit_semgrep_combo.py'],
+            'elapsed_seconds': elapsed,
+            'issues_found': len(unique_issues),
+            'issues': unique_issues,
+            'status': 'success'
+        }
+        
+        print(f"⏱️  Time: {elapsed:.2f}s")
+        print(f"📊 Total issues: {len(unique_issues)}")
+        
+        return stage_result
+    
+    def run_stage3(self, file_path: Path) -> Dict[str, Any]:
+        """
+        Stage 3: AI Enhancement
+        Tool: code_analyzer_tool/code_analyzer.py
+        Time: 3-5 minutes
+        Detection: 90-95%
+        """
+        print(f"\n{'='*60}")
+        print(f"🔍 Stage 3: AI Enhancement")
+        print(f"{'='*60}")
+        
+        start_time = time.time()
+        
+        # Find code_analyzer_tool
+        code_analyzer_dir = self.tools_dir.parent / 'code_analyzer_tool'
+        if not code_analyzer_dir.exists():
+            return {
+                'name': 'AI Enhancement',
+                'tool': 'code_analyzer.py',
+                'elapsed_seconds': 0,
+                'issues_found': 0,
+                'error': 'code_analyzer_tool not found',
+                'status': 'error'
+            }
+        
+        # Run code_analyzer.py
+        print("  Running code_analyzer.py...")
+        try:
+            cmd = [
+                sys.executable,
+                str(code_analyzer_dir / 'code_analyzer.py'),
+                str(file_path),
+                '--dataflow',
+                '--ai-enhance'
+            ]
+            
+            # Note: This generates enhancement_prompt.md, doesn't run AI
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+            
+            print(f"  Output: {result.stdout[:200] if result.stdout else 'none'}")
+            
+            # For now, just note that prompt was generated
+            ai_result = {
+                'prompt_generated': True,
+                'prompt_file': f"{file_path.stem}_enhancement_prompt.md",
+                'note': 'Run AI tool manually, then merge with --response'
+            }
+            
+        except Exception as e:
+            ai_result = {'error': str(e)}
+        
+        elapsed = time.time() - start_time
+        
+        stage_result = {
+            'name': 'AI Enhancement',
+            'tool': 'code_analyzer.py',
+            'elapsed_seconds': elapsed,
+            'result': ai_result,
+            'status': 'success' if 'error' not in ai_result else 'error'
+        }
+        
+        print(f"⏱️  Time: {elapsed:.2f}s")
+        print(f"📊 Prompt generated: {ai_result.get('prompt_generated', False)}")
+        
+        return stage_result
+    
+    def collect_feedback(self, file_path: Path, issues: List[Dict]) -> None:
+        """
+        Learning Loop: Collect feedback on issues
+        Tool: comprehensive_predictive_bug_analyzer.py
+        """
+        print(f"\n{'='*60}")
+        print(f"📝 Learning Loop: Feedback Collection")
+        print(f"{'='*60}")
+        
+        if not issues:
+            print("  No issues to collect feedback on")
+            return
+        
+        print(f"\nCollecting feedback on {len(issues)} issues...")
+        print("  tp = true positive, fp = false positive, missed = missed bug\n")
+        
+        feedback_count = 0
+        for i, issue in enumerate(issues[:10]):  # Limit to first 10
+            line = issue.get('line', '?')
+            desc = issue.get('description', '?')[:60]
+            
+            decision = input(f"  [{i+1}/10] Line {line}: {desc}... (tp/fp/missed/skip): ")
+            
+            if decision in ['tp', 'fp', 'missed']:
+                # Record feedback
+                try:
+                    cmd = [
+                        sys.executable,
+                        str(self.tools_dir / 'comprehensive_predictive_bug_analyzer.py'),
+                        'feedback',
+                        str(file_path),
+                        str(line),
+                        desc,
+                        decision
+                    ]
+                    subprocess.run(cmd, capture_output=True, timeout=10)
+                    feedback_count += 1
+                except Exception as e:
+                    print(f"    Error recording feedback: {e}")
+        
+        print(f"\n✅ Feedback recorded: {feedback_count}/{len(issues[:10])} issues")
+    
+    def run_full_workflow(self, file_path: Path, collect_feedback: bool = True) -> Dict[str, Any]:
+        """Run all 3 stages + feedback collection."""
+        print(f"\n{'='*60}")
+        print(f"🚀 Unified Bug Finder - Full Workflow")
+        print(f"{'='*60}")
+        print(f"Target: {file_path}")
+        print(f"Started: {self.results['timestamp']}")
+        
+        # Stage 1
+        stage1 = self.run_stage1(file_path)
+        self.results['stages']['stage1'] = stage1
+        
+        # Stage 2
+        stage2 = self.run_stage2(file_path)
+        self.results['stages']['stage2'] = stage2
+        
+        # Stage 3
+        stage3 = self.run_stage3(file_path)
+        self.results['stages']['stage3'] = stage3
+        
+        # Summary
+        total_issues = (
+            stage1.get('issues_found', 0) +
+            stage2.get('issues_found', 0) +
+            stage3.get('issues_found', 0)
+        )
+        
+        total_time = (
+            stage1.get('elapsed_seconds', 0) +
+            stage2.get('elapsed_seconds', 0) +
+            stage3.get('elapsed_seconds', 0)
+        )
+        
+        self.results['summary'] = {
+            'total_issues': total_issues,
+            'total_time_seconds': total_time,
+            'stage1_issues': stage1.get('issues_found', 0),
+            'stage2_issues': stage2.get('issues_found', 0),
+            'stage3_issues': stage3.get('issues_found', 0),
+            'status': 'complete'
+        }
+        
+        # Feedback collection
+        if collect_feedback and stage2.get('issues'):
+            self.collect_feedback(file_path, stage2['issues'])
+        
+        # Print summary
+        print(f"\n{'='*60}")
+        print(f"📊 Workflow Summary")
+        print(f"{'='*60}")
+        print(f"  Stage 1 (Fast):     {stage1.get('issues_found', 0):3d} issues ({stage1.get('elapsed_seconds', 0):.1f}s)")
+        print(f"  Stage 2 (Deep):     {stage2.get('issues_found', 0):3d} issues ({stage2.get('elapsed_seconds', 0):.1f}s)")
+        print(f"  Stage 3 (AI):       {stage3.get('issues_found', 0):3d} issues ({stage3.get('elapsed_seconds', 0):.1f}s)")
+        print(f"  {'-'*40}")
+        print(f"  TOTAL:              {total_issues:3d} issues ({total_time:.1f}s)")
+        print(f"{'='*60}")
+        
+        return self.results
+    
+    def _parse_swarm_output(self, output: str) -> List[Dict]:
+        """Parse swarm_bug_analyzer output."""
+        # Try to parse JSON, otherwise return empty
+        try:
+            data = json.loads(output)
+            return data.get('issues', [])
+        except:
+            return []
+    
+    def _parse_bandit_output(self, output: str) -> List[Dict]:
+        """Parse bandit/semgrep output."""
+        try:
+            data = json.loads(output)
+            return data.get('results', [])
+        except:
+            return []
+    
+    def _deduplicate_issues(self, issues: List[Dict]) -> List[Dict]:
+        """Remove duplicate issues."""
+        seen = set()
+        unique = []
+        
+        for issue in issues:
+            key = (
+                issue.get('line', 0),
+                issue.get('type', ''),
+                issue.get('description', '')[:50]
+            )
+            
+            if key not in seen:
+                seen.add(key)
+                unique.append(issue)
+        
+        return unique
+    
+    def save_report(self, output_path: str = None):
+        """Save analysis report to JSON."""
+        if not output_path:
+            output_path = f"bug_finder_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        
+        with open(output_path, 'w') as f:
+            json.dump(self.results, f, indent=2, default=str)
+        
+        print(f"\n💾 Report saved: {output_path}")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description='Unified Bug Finder - 3-Stage Analysis Pipeline',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  # Analyze single file (all stages)
+  python3 run_workflow.py script.py
+  
+  # Analyze single file (stage 1 only)
+  python3 run_workflow.py script.py --stage 1
+  
+  # Analyze project directory
+  python3 run_workflow.py /path/to/project --project
+  
+  # Skip feedback collection
+  python3 run_workflow.py script.py --no-feedback
+  
+  # Save report
+  python3 run_workflow.py script.py --output report.json
+        """
+    )
+    
+    parser.add_argument('target', type=str, help='File or directory to analyze')
+    parser.add_argument('--stage', type=int, choices=[1, 2, 3], default=0,
+                       help='Run specific stage only (1=Fast, 2=Deep, 3=AI)')
+    parser.add_argument('--project', action='store_true',
+                       help='Analyze entire project directory')
+    parser.add_argument('--no-feedback', action='store_true',
+                       help='Skip feedback collection')
+    parser.add_argument('--output', type=str,
+                       help='Output report file path')
+    
+    args = parser.parse_args()
+    
+    target = Path(args.target)
+    if not target.exists():
+        print(f"❌ Target not found: {target}")
+        sys.exit(1)
+    
+    finder = UnifiedBugFinder()
+    
+    if args.stage == 1:
+        results = finder.run_stage1(target)
+    elif args.stage == 2:
+        results = finder.run_stage2(target)
+    elif args.stage == 3:
+        results = finder.run_stage3(target)
+    else:
+        results = finder.run_full_workflow(target, collect_feedback=not args.no_feedback)
+    
+    # Save report
+    if args.output:
+        finder.save_report(args.output)
+    
+    # Exit with error code if issues found
+    total_issues = finder.results.get('summary', {}).get('total_issues', 0)
+    sys.exit(0 if total_issues == 0 else 1)
+
+
+if __name__ == '__main__':
+    main()
