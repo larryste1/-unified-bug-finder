@@ -60,20 +60,52 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v3
-    
+
     - name: Set up Python
       uses: actions/setup-python@v4
       with:
         python-version: "3.11"
-    
+
     - name: Install dependencies
       run: |
         pip install -r requirements.txt
-    
+
     - name: Run workflow on self
       run: |
         python3 run_workflow.py run_workflow.py --stage 1
-    
+
     - name: Run gauntlet
       run: |
         python3 comprehensive_gauntlet.py comprehensive_gauntlet.py
+
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: "3.11"
+
+    - name: Install dependencies
+      run: |
+        pip install -r requirements.txt
+
+    - name: Run full analysis with SARIF output
+      run: |
+        python3 run_workflow.py . --project --sarif --github --output analysis_report.json
+
+    - name: Upload SARIF to GitHub Code Scanning
+      uses: github/codeql-action/upload-sarif@v2
+      with:
+        sarif_file: bug_finder_report_*.sarif
+      # Continue even if upload fails (e.g., not running on main branch)
+      continue-on-error: true
+
+    - name: Upload SARIF as artifact
+      uses: actions/upload-artifact@v3
+      with:
+        name: sarif-reports
+        path: "*.sarif"
+        retention-days: 30

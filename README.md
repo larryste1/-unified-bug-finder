@@ -1,8 +1,8 @@
 # Unified Bug Finder 🐛
 
-**AI-Powered 3-Stage Bug Finding Pipeline**
+**AI-Powered 3-Stage Bug Finding Pipeline with ToT Enhancements**
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/unified-bug-finder)
+[![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](https://github.com/unified-bug-finder)
 [![Python](https://img.shields.io/badge/python-3.8+-blue.svg)](https://python.org)
 [![Status](https://img.shields.io/badge/status-production--ready-green)](https://github.com/unified-bug-finder)
 
@@ -11,24 +11,24 @@
 ## 🚀 Quick Start
 
 ```bash
+# All files in one directory - no nested folders!
+
 # Analyze a Python file (all 3 stages)
 python3 run_workflow.py your_script.py
 
-# Analyze specific stage only
-python3 run_workflow.py your_script.py --stage 1  # Fast sweep only
-python3 run_workflow.py your_script.py --stage 2  # Deep analysis only
-python3 run_workflow.py your_script.py --stage 3  # AI enhancement only
+# With SARIF output for GitHub Code Scanning
+python3 run_workflow.py your_script.py --sarif --github
 
-# Skip feedback collection
-python3 run_workflow.py your_script.py --no-feedback
+# With causal chain analysis (5-Whys)
+python3 run_workflow.py your_script.py --sarif && python3 causal_chain.py --report report.json
 
-# Save report
-python3 run_workflow.py your_script.py --output report.json
+# Start web dashboard
+python3 dashboard.py --report report.json --port 5000
 ```
 
 ---
 
-## 📊 3-Stage Pipeline
+## 📊 3-Stage Pipeline + ToT Enhancements
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -99,23 +99,33 @@ python3 run_workflow.py your_script.py --output report.json
 - ✅ ML classifier (learns from feedback)
 - ✅ Threshold adjustment over time
 
+### 🆕 ToT Enhancements (v2.0)
+- ✅ **SARIF Output** (`sarif_formatter.py`) - GitHub Code Scanning compatible
+- ✅ **Stage Context Passing** - Stage 3 receives Stage 1+2 results
+- ✅ **Justification Scoring** - AI provides reasoning for each finding
+- ✅ **Disagreement Tracker** (`disagreement_logger.py`) - Logs AI vs Rule conflicts
+- ✅ **Causal Chain Analysis** (`causal_chain.py`) - 5-Whys root cause analysis
+- ✅ **Web Dashboard** (`dashboard.py`) - Interactive visualization UI
+
 ---
 
 ## 📋 Complete Tool Inventory
 
-| Tool | LOC | Purpose | Stage |
-|------|-----|---------|-------|
-| `run_workflow.py` | 450 | Master orchestrator | All |
-| `fast_inspector.py` | 340 | Fast scanning (merged) | 1 |
-| `swarm_bug_analyzer.py` | 1,196 | Multi-persona AI | 2 |
-| `bandit_semgrep_combo.py` | 280 | External security tools | 2 |
-| `code_analyzer.py` | 798 | AI enhancement | 3 |
-| `comprehensive_predictive_bug_analyzer.py` | 1,667 | Feedback + ML | Loop |
-| `add_dataflow.py` | 250 | Dataflow analysis | Utility |
-| `ai_enhancer.py` | 300 | AI prompt generation | Utility |
-| `generate_patterns.py` | 477 | Pattern extraction | Utility |
+| Tool | LOC | Purpose | Status |
+|------|-----|---------|--------|
+| `run_workflow.py` | 590 | Master orchestrator | ✅ v2.0 |
+| `sarif_formatter.py` | 396 | SARIF 2.1.0 conversion | 🆕 NEW |
+| `disagreement_logger.py` | 340 | AI vs Rule tracking | 🆕 NEW |
+| `causal_chain.py` | 497 | 5-Whys analysis | 🆕 NEW |
+| `dashboard.py` | 650 | Web dashboard | 🆕 NEW |
+| `comprehensive_gauntlet.py` | 224 | Stage 1 analysis | ✅ |
+| `deterministic_analyzer.py` | 309 | Stage 3 (fast) | ✅ |
+| `swarm_bug_analyzer.py` | 1,196 | Multi-persona AI | ✅ |
+| `bandit_semgrep_combo.py` | 280 | Security tools | ✅ |
+| `code_analyzer.py` | 798 | AI enhancement | ✅ |
+| `comprehensive_predictive_bug_analyzer.py` | 1,667 | Feedback + ML | ✅ |
 
-**Total:** 5,758 LOC (consolidated from 11,000+ LOC - **48% reduction!**)
+**Total:** ~6,500 LOC (with all ToT enhancements)
 
 ---
 
@@ -139,6 +149,24 @@ pip install openai anthropic
 ---
 
 ## 📖 Usage Examples
+
+### 🆕 New ToT Enhancement Commands
+
+```bash
+# Full analysis with SARIF for GitHub Code Scanning
+python3 run_workflow.py script.py --sarif --github --output report.json
+
+# With causal chain analysis (5-Whys)
+python3 run_workflow.py script.py --sarif
+python3 causal_chain.py --report report.json --output causal_analysis.md
+
+# Log AI vs Rule disagreement
+python3 disagreement_logger.py --rule god_class --rule-triggered \
+  --ai-confidence 0.3 --ai-decision negative --human tp
+
+# Start web dashboard
+python3 dashboard.py --report report.json --port 5000
+```
 
 ### Example 1: Quick Scan
 ```bash
@@ -258,24 +286,32 @@ python3 run_workflow.py script.py
 
 ## 🗂️ Project Structure
 
+**All files in one directory - no nested folders!**
+
 ```
 unified_bug_finder/
-├── run_workflow.py                    # Master orchestrator
-├── comprehensive_gauntlet.py        # Stage 1: Comprehensive analysis
+├── run_workflow.py                    # Master orchestrator (v2.0)
+├── sarif_formatter.py                 # 🆕 SARIF 2.1.0 conversion
+├── disagreement_logger.py             # 🆕 AI vs Rule tracking
+├── causal_chain.py                    # 🆕 5-Whys analysis
+├── dashboard.py                       # 🆕 Web dashboard
+├── comprehensive_gauntlet.py          # Stage 1: Fast analysis
+├── deterministic_analyzer.py          # Stage 3: Deterministic (fast)
 ├── swarm_bug_analyzer.py              # Stage 2: Deep analysis
 ├── bandit_semgrep_combo.py            # Stage 2: Security tools
 ├── code_analyzer.py                   # Stage 3: AI enhancement
 ├── comprehensive_predictive_bug_analyzer.py  # Learning loop
-├── add_dataflow.py                    # Utility: Dataflow analysis
 ├── ai_enhancer.py                     # Utility: AI prompts
-├── generate_patterns.py               # Utility: Pattern extraction
-├── enhancement_prompt.md              # Template: AI prompt
+├── ai_response_validator.py           # Validation: JSON schema
+├── ai_response_schema.json            # Schema: AI responses
+├── subprocess_wrapper.py              # Utility: Error handling
+├── issue_deduplicator.py              # Utility: Deduplication
+├── tests/                             # Test suite
+├── .github/workflows/ci.yml           # CI/CD pipeline
 ├── README.md                          # This file
 ├── PROJECT_HISTORY.md                 # Project story
-├── IMPLEMENTATION_COMPLETE.md         # Implementation summary
-├── TOOL_DUPLICATION_ANALYSIS.md       # Duplication analysis
-├── TOOL_CAPABILITIES_ANALYSIS.md      # Tool capabilities
-├── UNIFIED_WORKFLOW_PLAN.md           # Workflow design
+├── TOT_ENHANCEMENTS_COMPLETE.md       # 🆕 ToT implementation
+├── ANALYSIS_COMPARISON.md             # 🆕 Before/after comparison
 └── .gitignore
 ```
 

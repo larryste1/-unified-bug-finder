@@ -169,12 +169,17 @@ class UnifiedBugFinder:
         
         return stage_result
     
-    def run_stage3(self, file_path: Path, use_ai: bool = False) -> Dict[str, Any]:
+    def run_stage3(self, file_path: Path, use_ai: bool = False, require_justification: bool = False,
+                   stage_context: Dict[str, Any] = None) -> Dict[str, Any]:
         """
         Stage 3: Code Analysis (Deterministic by default, AI optional)
         Tool: deterministic_analyzer.py (default) or code_analyzer.py with AI
         Time: 0.05s (deterministic) or 3-5 minutes (AI)
         Detection: 88% (deterministic) or 90-95% (AI)
+
+        Args:
+            require_justification: If True, AI must provide justification scores
+            stage_context: Previous stage results for context
         """
         print(f"\n{'='*60}")
         if use_ai:
@@ -182,9 +187,9 @@ class UnifiedBugFinder:
         else:
             print(f"🔍 Stage 3: Deterministic Analysis (Go/Python)")
         print(f"{'='*60}")
-        
+
         start_time = time.time()
-        
+
         if use_ai:
             # Use AI enhancement (original code_analyzer.py)
             print("  Running code_analyzer.py with AI...")
@@ -198,7 +203,7 @@ class UnifiedBugFinder:
                     'error': 'code_analyzer_tool not found',
                     'status': 'error'
                 }
-            
+
             try:
                 cmd = [
                     sys.executable,
@@ -207,20 +212,32 @@ class UnifiedBugFinder:
                     '--dataflow',
                     '--ai-enhance'
                 ]
-                
+
+                # Add justification flag if required
+                if require_justification:
+                    cmd.append('--justification')
+
                 result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
                 print(f"  Output: {result.stdout[:200] if result.stdout else 'none'}")
-                
+
                 ai_result = {
                     'prompt_generated': True,
-                    'note': 'Run AI tool manually, then merge with --response'
+                    'note': 'Run AI tool manually, then merge with --response',
+                    'justification_required': require_justification,
                 }
-                
+
+                # Add stage context to result
+                if stage_context:
+                    ai_result['stage_context'] = {
+                        'stage1_issues': stage_context.get('stage1', {}).get('issues_found', 0),
+                        'stage2_issues': stage_context.get('stage2', {}).get('issues_found', 0),
+                    }
+
             except Exception as e:
                 ai_result = {'error': str(e)}
-            
+
             elapsed = time.time() - start_time
-            
+
             stage_result = {
                 'name': 'AI Enhancement',
                 'tool': 'code_analyzer.py',
@@ -312,34 +329,47 @@ class UnifiedBugFinder:
         
         print(f"\n✅ Feedback recorded: {feedback_count}/{len(issues[:10])} issues")
     
-    def run_full_workflow(self, file_path: Path, collect_feedback: bool = True, use_ai: bool = False) -> Dict[str, Any]:
-        """Run all 3 stages + feedback collection."""
+    def run_full_workflow(self, file_path: Path, collect_feedback: bool = True, use_ai: bool = False,
+                          pass_context: bool = True, require_justification: bool = False) -> Dict[str, Any]:
+        """Run all 3 stages + feedback collection.
+
+        Args:
+            pass_context: If True, pass previous stage results to subsequent stages
+            require_justification: If True, require AI justification scores in Stage 3
+        """
         print(f"\n{'='*60}")
         print(f"🚀 Unified Bug Finder - Full Workflow")
         print(f"{'='*60}")
         print(f"Target: {file_path}")
         print(f"Analysis Mode: {'AI Enhancement' if use_ai else 'Deterministic (Go/Python)'}")
+        print(f"Context Passing: {'Enabled' if pass_context else 'Disabled'}")
+        print(f"Justification Scoring: {'Required' if require_justification else 'Optional'}")
         print(f"Started: {self.results['timestamp']}")
-        
+
+        # Store target file
+        self.results['target'] = str(file_path)
+
         # Stage 1
         stage1 = self.run_stage1(file_path)
         self.results['stages']['stage1'] = stage1
-        
+
         # Stage 2
         stage2 = self.run_stage2(file_path)
         self.results['stages']['stage2'] = stage2
-        
-        # Stage 3 (with AI flag)
-        stage3 = self.run_stage3(file_path, use_ai=use_ai)
+
+        # Stage 3 (with AI flag and context)
+        stage_context = {'stage1': stage1, 'stage2': stage2} if pass_context else None
+        stage3 = self.run_stage3(file_path, use_ai=use_ai, require_justification=require_justification,
+                                  stage_context=stage_context)
         self.results['stages']['stage3'] = stage3
-        
+
         # Summary
         total_issues = (
             stage1.get('issues_found', 0) +
             stage2.get('issues_found', 0) +
             stage3.get('issues_found', 0)
         )
-        
+
         total_time = (
             stage1.get('elapsed_seconds', 0) +
             stage2.get('elapsed_seconds', 0) +
@@ -411,11 +441,29 @@ class UnifiedBugFinder:
         """Save analysis report to JSON."""
         if not output_path:
             output_path = f"bug_finder_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
-        
+
         with open(output_path, 'w') as f:
             json.dump(self.results, f, indent=2, default=str)
-        
+
         print(f"\n💾 Report saved: {output_path}")
+
+    def save_sarif(self, output_path: str = None, optimize_for_github: bool = False):
+        """Save analysis report to SARIF format."""
+        from sarif_formatter import SarifFormatter
+
+        if not output_path:
+            output_path = f"bug_finder_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sarif"
+
+        # Add target file to results
+        self.results['target'] = str(self.results.get('target', 'unknown.py'))
+
+        formatter = SarifFormatter(self.results)
+        sarif_path = formatter.save_sarif(output_path, optimize_for_github=optimize_for_github)
+
+        print(f"📄 SARIF saved: {sarif_path}")
+        if optimize_for_github:
+            print(f"🔧 Optimized for GitHub Code Scanning")
+            print(f"💡 Upload with: gh api /repos/OWNER/REPO/code-scanning/sarifs -F sarif_file=@{sarif_path}")
 
 
 def main():
@@ -468,7 +516,17 @@ Examples:
                        help='Use AI enhancement (default is deterministic Go/Python analysis)')
     parser.add_argument('--deterministic', action='store_true', default=True,
                        help='Use deterministic analysis (default, faster, no AI)')
-    
+    parser.add_argument('--sarif', action='store_true',
+                       help='Generate SARIF output file for GitHub Code Scanning')
+    parser.add_argument('--sarif-output', type=str,
+                       help='SARIF output file path (default: <report>.sarif)')
+    parser.add_argument('--github', action='store_true',
+                       help='Optimize SARIF for GitHub Code Scanning')
+    parser.add_argument('--context', action='store_true', default=True,
+                       help='Pass stage context between stages (default: enabled)')
+    parser.add_argument('--justification', action='store_true',
+                       help='Require AI justification scoring (Stage 3 only)')
+
     args = parser.parse_args()
     
     target = Path(args.target)
@@ -492,17 +550,36 @@ Examples:
     # Run standard workflow
     if args.stage == 1:
         results = finder.run_stage1(target)
+        finder.results['stages']['stage1'] = results
+        finder.results['target'] = str(target)
     elif args.stage == 2:
         results = finder.run_stage2(target)
+        finder.results['stages']['stage2'] = results
+        finder.results['target'] = str(target)
     elif args.stage == 3:
-        results = finder.run_stage3(target, use_ai=args.ai)
+        results = finder.run_stage3(target, use_ai=args.ai, require_justification=args.justification)
+        finder.results['stages']['stage3'] = results
+        finder.results['target'] = str(target)
     else:
-        results = finder.run_full_workflow(target, collect_feedback=not args.no_feedback, use_ai=args.ai)
-    
+        results = finder.run_full_workflow(
+            target,
+            collect_feedback=not args.no_feedback,
+            use_ai=args.ai,
+            pass_context=args.context,
+            require_justification=args.justification
+        )
+
     # Save report
     if args.output:
         finder.save_report(args.output)
-    
+
+    # Generate SARIF if requested
+    if args.sarif:
+        sarif_path = args.sarif_output
+        if sarif_path is None:
+            sarif_path = str(Path(args.output).with_suffix('.sarif')) if args.output else f"bug_finder_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.sarif"
+        finder.save_sarif(sarif_path, optimize_for_github=args.github)
+
     # Exit with error code if issues found
     total_issues = finder.results.get('summary', {}).get('total_issues', 0)
     sys.exit(0 if total_issues == 0 else 1)
